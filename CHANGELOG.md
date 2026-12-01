@@ -1,18 +1,31 @@
 # CHANGELOG
 
-## Unreleased
+
+## v1.10.1 (2026-12-01)
 
 ### Bug Fixes
 
 - Eject the iDRAC10 virtual media instance holding the media
+  ([`2eb63e5`](https://github.com/quadsproject/badfish/commit/2eb63e5d3a290157b17519ef47da30581f8e3dd2))
 
-iDRAC10 serves two optical-capable virtual media instances under `Systems/<id>/VirtualMedia`
-  (members "1" and "2"), and `get_virtual_media_device()` returned the first optical member
-  unconditionally, so `unmount-virtual-media` ejected the empty first instance and reported
-  success while the ISO stayed attached. The device can now be resolved by attach state: with
-  `prefer_inserted=True`, each optical member is fetched and the one with `Inserted: true` wins,
-  falling back to the first optical member (and then the name match) when none is inserted.
-  Unparseable member responses are skipped with a warning instead of aborting the resolution.
+iDRAC10 serves two optical-capable virtual media instances, and get_virtual_media_device returned
+  the first optical member, so unmount_virtual_media ejected the empty instance and reported success
+  while the media stayed attached. The resolver now prefers the member actually holding media,
+  falling back to the first optical member so iDRAC9 behavior is unchanged. Unparseable member
+  responses log a warning and are skipped.
+
+fixes: https://github.com/quadsproject/badfish/issues/613
+
+- Fall back to name match when no virtual media member is queryable
+  ([`02d4436`](https://github.com/quadsproject/badfish/commit/02d44367cb54540d4d2a14360ccde4dbc5e8e48d))
+
+- get_virtual_media_device(prefer_inserted=True) now falls back to the name-based match before
+  raising, so a single-member iDRAC9 eject still works when its member GET fails, matching the quads
+  reference implementation. - Move test_get_device_prefers_inserted_member and
+  test_get_device_skips_unparseable_member into TestGetVirtualMediaDevice and add a fallback test.
+
+fixes: https://github.com/quadsproject/badfish/issues/613
+
 
 ## v1.10.0 (2026-11-24)
 
