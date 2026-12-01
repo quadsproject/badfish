@@ -1809,9 +1809,14 @@ class Badfish:
                     return member
                 if fallback is None:
                     fallback = member
-            if fallback is None:
-                raise BadfishException("No virtual optical media device found.")
-            return fallback
+            if fallback is not None:
+                return fallback
+            # Nothing queryable: fall back to the name match so a
+            # single-member iDRAC9 eject still works when its GET fails.
+            for member in vm_config:
+                if self.is_optical_media(member.split("/")[-1]):
+                    return member
+            raise BadfishException("No virtual optical media device found.")
 
         for member in vm_config:
             if self.is_optical_media(member.split("/")[-1]):

@@ -164,6 +164,45 @@ class TestGetVirtualMediaDevice:
         with pytest.raises(BadfishException):
             await badfish_instance.get_virtual_media_device([MEMBER_ONE])
 
+    @pytest.mark.asyncio
+    async def test_get_device_prefers_inserted_member(self, badfish_instance):
+        responses = {
+            url(MEMBER_TWO): make_response(payload={"Id": "2", "Inserted": False, "MediaTypes": OPTICAL_MEDIA_TYPES}),
+            url(MEMBER_ONE): make_response(payload={"Id": "1", "Inserted": True, "MediaTypes": OPTICAL_MEDIA_TYPES}),
+        }
+        badfish_instance.get_request = AsyncMock(side_effect=router(responses))
+
+        assert (
+            await badfish_instance.get_virtual_media_device([MEMBER_TWO, MEMBER_ONE], prefer_inserted=True)
+            == MEMBER_ONE
+        )
+
+    @pytest.mark.asyncio
+    async def test_get_device_skips_unparseable_member(self, badfish_instance):
+        member_two = make_response(payload={"Id": "2", "Inserted": False, "MediaTypes": OPTICAL_MEDIA_TYPES})
+        member_one = make_response(payload={"Id": "1", "Inserted": True, "MediaTypes": OPTICAL_MEDIA_TYPES})
+        member_one.text = AsyncMock(return_value="{not json")
+        responses = {url(MEMBER_TWO): member_two, url(MEMBER_ONE): member_one}
+        badfish_instance.get_request = AsyncMock(side_effect=router(responses))
+
+        assert (
+            await badfish_instance.get_virtual_media_device([MEMBER_TWO, MEMBER_ONE], prefer_inserted=True)
+            == MEMBER_TWO
+        )
+        badfish_instance.logger.warning.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_get_device_falls_back_to_name_match_when_unparseable(self, badfish_instance):
+        member_one = make_response(payload={"Id": "1", "Inserted": True, "MediaTypes": OPTICAL_MEDIA_TYPES})
+        member_one.text = AsyncMock(return_value="{not json")
+        responses = {url(MEMBER_ONE): member_one}
+        badfish_instance.get_request = AsyncMock(side_effect=router(responses))
+
+        assert (
+            await badfish_instance.get_virtual_media_device([MEMBER_CD, MEMBER_ONE], prefer_inserted=True) == MEMBER_CD
+        )
+        badfish_instance.logger.warning.assert_called_once()
+
 
 class TestVirtualMediaActions:
     @pytest.mark.asyncio
@@ -234,33 +273,6 @@ class TestVirtualMediaActions:
 
         assert await badfish_instance.unmount_virtual_media() is False
         assert badfish_instance.post_request.call_args[0][0] == url("%s/Actions/VirtualMedia.EjectMedia" % MEMBER_TWO)
-
-    @pytest.mark.asyncio
-    async def test_get_device_prefers_inserted_member(self, badfish_instance):
-        responses = {
-            url(MEMBER_TWO): make_response(payload={"Id": "2", "Inserted": False, "MediaTypes": OPTICAL_MEDIA_TYPES}),
-            url(MEMBER_ONE): make_response(payload={"Id": "1", "Inserted": True, "MediaTypes": OPTICAL_MEDIA_TYPES}),
-        }
-        badfish_instance.get_request = AsyncMock(side_effect=router(responses))
-
-        assert (
-            await badfish_instance.get_virtual_media_device([MEMBER_TWO, MEMBER_ONE], prefer_inserted=True)
-            == MEMBER_ONE
-        )
-
-    @pytest.mark.asyncio
-    async def test_get_device_skips_unparseable_member(self, badfish_instance):
-        member_two = make_response(payload={"Id": "2", "Inserted": False, "MediaTypes": OPTICAL_MEDIA_TYPES})
-        member_one = make_response(payload={"Id": "1", "Inserted": True, "MediaTypes": OPTICAL_MEDIA_TYPES})
-        member_one.text = AsyncMock(return_value="{not json")
-        responses = {url(MEMBER_TWO): member_two, url(MEMBER_ONE): member_one}
-        badfish_instance.get_request = AsyncMock(side_effect=router(responses))
-
-        assert (
-            await badfish_instance.get_virtual_media_device([MEMBER_TWO, MEMBER_ONE], prefer_inserted=True)
-            == MEMBER_TWO
-        )
-        badfish_instance.logger.warning.assert_called_once()
 
 
 class TestOsDeploymentResource:
