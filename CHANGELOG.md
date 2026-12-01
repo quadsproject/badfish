@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## Unreleased
+
+### Bug Fixes
+
+- Eject the iDRAC10 virtual media instance holding the media
+
+iDRAC10 serves two optical-capable virtual media instances under `Systems/<id>/VirtualMedia`
+  (members "1" and "2"), and `get_virtual_media_device()` returned the first optical member
+  unconditionally, so `unmount-virtual-media` ejected the empty first instance and reported
+  success while the ISO stayed attached. The device can now be resolved by attach state: with
+  `prefer_inserted=True`, each optical member is fetched and the one with `Inserted: true` wins,
+  falling back to the first optical member (and then the name match) when none is inserted.
+  Unparseable member responses are skipped with a warning instead of aborting the resolution.
 
 ## v1.10.0 (2026-11-24)
 
