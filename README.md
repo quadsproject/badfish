@@ -18,7 +18,8 @@
       * [Requirements](#requirements)
       * [Setup](#setup)
          * [Badfish RPM package](#badfish-rpm-package)
-            * [Arch Linux and Derivatives](#arch-linux-and-derivatives)
+            * [Migrating from COPR](#migrating-from-copr)
+         * [Arch Linux and Derivatives](#arch-linux-and-derivatives)
          * [Badfish Standalone CLI](#badfish-standalone-cli)
          * [Badfish Container](#badfish-container)
          * [Run straight from the repository](#run-straight-from-the-repository)
@@ -150,9 +151,11 @@ We're mostly concentrated on programmatically enforcing interface/device boot or
 
 ## Setup
 ### Badfish RPM package
+> [!NOTE]
+> Badfish is available directly in Fedora Linux (Fedora 44 and newer). Older releases are available from the [quadsdev/badfish COPR](https://copr.fedorainfracloud.org/coprs/quadsdev/badfish/).
+
 ```bash
-dnf copr enable quadsdev/badfish  -y
-dnf install badfish -y
+dnf install badfish
 ```
 
 Active RPM releases:
@@ -162,7 +165,36 @@ Active RPM releases:
 > [!NOTE]
 > RHEL and derivatives (Rocky, Alma, etc) should use [containers](#badfish-container) instead due to missing libs/dependencies.
 
-#### Arch Linux and Derivatives
+#### Migrating from COPR
+If you installed badfish from the [quadsdev/badfish COPR](https://copr.fedorainfracloud.org/coprs/quadsdev/badfish/) and want to switch to the Fedora package:
+
+```bash
+sudo dnf copr remove quadsdev/badfish
+sudo dnf reinstall badfish
+```
+
+If dnf reports that the package is not available, refresh the metadata and retry:
+
+```bash
+sudo dnf clean all
+```
+
+If the installed build is not in Fedora, for example an older COPR snapshot, replace it:
+
+```bash
+sudo dnf remove badfish
+sudo dnf install badfish
+```
+
+Verify the package now comes from Fedora:
+
+```bash
+rpm -q --qf '%{VENDOR}\n' badfish
+```
+
+Expected output: `Fedora Project`.
+
+### Arch Linux and Derivatives
 Arch Linux and derivatives (Manjaro, EndeavourOS, etc) can install Badfish from the [AUR](https://aur.archlinux.org/packages/badfish):
 
 ```bash
@@ -305,8 +337,7 @@ PYTHONPATH="./src" python3 src/badfish/main.py -h
 
 ### Via RPM System Package
 ```bash
-dnf copr enable quadsdev/badfish  -y
-dnf install badfish -y
+dnf install badfish
 ```
 
 If you choose to install Badfish via RPM package then it'll be located in `/usr/bin/badfish` and you don't need to do much else beyond know the correct command syntax for your required operations.
