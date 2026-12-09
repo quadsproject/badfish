@@ -305,7 +305,19 @@ class Badfish:
             self.logger.warning("Could not retrieve Bios Attributes.")
             return None
 
-    async def set_bios_attribute(self, attributes):
+    async def get_bios_settings_attributes(self):
+        self.logger.debug("Getting pending BIOS attributes.")
+        _uri = "%s%s" % (self.root_uri, self.bios_uri)
+        data = await self.http_client.get_json(_uri)
+        if not isinstance(data, dict) or "Attributes" not in data:
+            raise BadfishException("Could not retrieve pending Bios Attributes.")
+        return data
+
+    async def get_pending_bios_attribute(self, attribute):
+        data = await self.get_bios_settings_attributes()
+        return data["Attributes"].get(attribute)
+
+    async def set_bios_attribute(self, attributes, reboot=True):
         data = await self.get_bios_attributes_registry()
         if not data:
             raise BadfishException("BIOS attribute registry is not available on this system.")
@@ -367,7 +379,8 @@ class Badfish:
         _payload = {"Attributes": attributes}
 
         await self.patch_bios(_payload, insist=False)
-        await self.reboot_server()
+        if reboot:
+            await self.reboot_server()
 
     async def find_boot_sources_resource(self):
         """Resolve the boot sources resource path.
