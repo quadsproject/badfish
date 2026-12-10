@@ -1564,6 +1564,10 @@ class Badfish:
             status_code = _response.status
             if status_code in [200, 202]:
                 self.logger.info("Command passed to set BIOS attribute pending values.")
+                # This PATCH mutates the BIOS resource; drop the cached GET bodies
+                # so a following pending/applied read (QUADS BootMode reconcile)
+                # sees fresh data instead of the pre-PATCH payload.
+                self.http_client.get_json.cache_clear()
                 break
             else:
                 self.logger.error("Command failed, error code is: %s." % status_code)
