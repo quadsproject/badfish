@@ -1,3 +1,4 @@
+import json
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -83,3 +84,36 @@ class TestSetBiosAttributeRebootFlag:
         await badfish.set_bios_attribute({"BootMode": "Uefi"})
         badfish.patch_bios.assert_awaited_once_with({"Attributes": {"BootMode": "Uefi"}}, insist=False)
         badfish.reboot_server.assert_awaited_once()
+
+
+class TestPatchBiosCacheInvalidation:
+    """Pin the read-after-write freshness QUADS depends on: a successful patch_bios
+    must drop the cached get_json bodies so a following pending-BIOS read returns
+    the post-PATCH value, not the stale pre-PATCH payload."""
+
+    @staticmethod
+    def _response(body):
+        resp = MagicMock()
+        resp.text = AsyncMock(return_value=json.dumps(body))
+        return resp
+
+    async def test_patch_bios_clears_cached_get_json(self):
+        badfish = _badfish()
+        pre = {"Attributes": {"BootMode": "Bios"}}
+        post = {"Attributes": {"BootMode": "Uefi"}}
+        # Keep the real alru_cache on get_json and feed it through a stubbed
+        # get_raw, so the cache is live and only hit on a miss.
+        badfish.http_client.get_raw = AsyncMock(side_effect=[self._response(pre), self._response(post)])
+
+        assert await badfish.get_bios_settings_attributes() == pre
+        # Second read is served from cache: get_raw is not called again.
+        assert await badfish.get_bios_settings_attributes() == pre
+        assert badfish.http_client.get_raw.await_count == 1
+
+        # A successful PATCH must invalidate the cache.
+        badfish.patch_request = AsyncMock(return_value=MagicMock(status=200))
+        await badfish.patch_bios({"Attributes": {"BootMode": "Uefi"}}, insist=False)
+
+        # The next read misses the cache and returns the fresh body.
+        assert await badfish.get_bios_settings_attributes() == post
+        assert badfish.http_client.get_raw.await_count == 2
